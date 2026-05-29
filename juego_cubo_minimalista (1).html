@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minimal Cube Jump</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #ffffff; /* Fondo blanco */
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 800px;
+            max-width: 95%;
+        }
+
+        canvas {
+            display: block;
+            border-bottom: 2px solid #000; /* El suelo es una línea */
+        }
+
+        #ui {
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        #score {
+            font-size: 24px;
+            font-weight: bold;
+            margin: 0;
+        }
+
+        #instructions {
+            margin-top: 10px;
+            color: #666;
+        }
+
+        #game-over-overlay {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 20px;
+            border: 2px solid #000;
+        }
+
+        button {
+            background: #000;
+            color: #fff;
+            border: none;
+            padding: 10px 20px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 16px;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background: #444;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <p id="score">PUNTOS: 0</p>
+    </div>
+
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        
+        <div id="game-over-overlay">
+            <h1>FIN DEL JUEGO</h1>
+            <p id="final-score"></p>
+            <button onclick="resetGame()">REINTENTAR</button>
+        </div>
+    </div>
+
+    <p id="instructions">ESPACIO o CLIC para saltar</p>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const overlay = document.getElementById('game-over-overlay');
+        const finalScoreText = document.getElementById('final-score');
+
+        // Configuración de resolución
+        canvas.width = 800;
+        canvas.height = 200;
+
+        // Estado del juego
+        let score = 0;
+        let gameActive = true;
+        let gameSpeed = 6;
+        let frameCount = 0;
+
+        // Propiedades del Cubo (Jugador)
+        const player = {
+            size: 30,
+            x: 50,
+            y: canvas.height - 30,
+            dy: 0,
+            jumpForce: 12,
+            gravity: 0.6,
+            grounded: true
+        };
+
+        // Obstáculos
+        let obstacles = [];
+
+        function spawnObstacle() {
+            const height = Math.floor(Math.random() * 30) + 20; // Altura entre 20 y 50
+            obstacles.push({
+                x: canvas.width,
+                y: canvas.height - height,
+                w: 20,
+                h: height
+            });
+        }
+
+        function update() {
+            if (!gameActive) return;
+
+            frameCount++;
+            
+            // Física del jugador
+            player.dy += player.gravity;
+            player.y += player.dy;
+
+            // Suelo (colisión simple)
+            if (player.y + player.size > canvas.height) {
+                player.y = canvas.height - player.size;
+                player.dy = 0;
+                player.grounded = true;
+            } else {
+                player.grounded = false;
+            }
+
+            // Generar obstáculos aleatoriamente
+            if (frameCount % Math.max(50, Math.floor(100 - (gameSpeed * 2))) === 0) {
+                spawnObstacle();
+            }
+
+            // Mover obstáculos
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                obstacles[i].x -= gameSpeed;
+
+                // Colisión con el cubo
+                if (
+                    player.x < obstacles[i].x + obstacles[i].w &&
+                    player.x + player.size > obstacles[i].x &&
+                    player.y < obstacles[i].y + obstacles[i].h &&
+                    player.y + player.size > obstacles[i].y
+                ) {
+                    gameOver();
+                }
+
+                // Borrar obstáculos fuera de pantalla y sumar puntos
+                if (obstacles[i].x + obstacles[i].w < 0) {
+                    obstacles.splice(i, 1);
+                    score++;
+                    scoreElement.innerText = `PUNTOS: ${score}`;
+                    
+                    // Aumentar velocidad gradualmente
+                    if (score % 10 === 0) {
+                        gameSpeed += 0.5;
+                    }
+                }
+            }
+        }
+
+        function draw() {
+            // Limpiar fondo
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Dibujar Cubo (Jugador)
+            ctx.fillStyle = '#000';
+            ctx.fillRect(player.x, player.y, player.size, player.size);
+
+            // Dibujar Obstáculos (rectángulos negros)
+            ctx.fillStyle = '#000';
+            for (let obs of obstacles) {
+                ctx.fillRect(obs.x, obs.y, obs.w, obs.h);
+            }
+        }
+
+        function loop() {
+            update();
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+        function jump() {
+            if (player.grounded && gameActive) {
+                player.dy = -player.jumpForce;
+                player.grounded = false;
+            }
+        }
+
+        function gameOver() {
+            gameActive = false;
+            overlay.style.display = 'block';
+            finalScoreText.innerText = `Puntaje Final: ${score}`;
+        }
+
+        function resetGame() {
+            score = 0;
+            gameSpeed = 6;
+            frameCount = 0;
+            obstacles = [];
+            player.y = canvas.height - player.size;
+            player.dy = 0;
+            gameActive = true;
+            scoreElement.innerText = `PUNTOS: 0`;
+            overlay.style.display = 'none';
+        }
+
+        // Eventos
+        window.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' || e.code === 'ArrowUp') {
+                jump();
+                // Prevenir que la página baje con espacio
+                if (e.code === 'Space') e.preventDefault();
+            }
+        });
+
+        canvas.addEventListener('mousedown', jump);
+        canvas.addEventListener('touchstart', (e) => {
+            jump();
+            e.preventDefault();
+        });
+
+        // Iniciar
+        loop();
+    </script>
+</body>
+</html>
