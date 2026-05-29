@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cube Runner | Minimalist Game</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #ffffff;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+        canvas {
+            border-bottom: 2px solid #000;
+            max-width: 100%;
+            height: auto;
+        }
+        #ui {
+            text-align: center;
+            position: absolute;
+            top: 10%;
+            width: 100%;
+            pointer-events: none;
+        }
+        .instructions {
+            font-size: 0.8rem;
+            color: #888;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui">
+        <h1 id="score">0</h1>
+        <div id="msg">CLIC O ESPACIO PARA EMPEZAR</div>
+        <div class="instructions">Suela: Línea | Personaje: Cubo</div>
+    </div>
+    
+    <canvas id="game"></canvas>
+
+    <script>
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d');
+        const scoreEl = document.getElementById('score');
+        const msgEl = document.getElementById('msg');
+
+        canvas.width = 800;
+        canvas.height = 250;
+
+        let score = 0;
+        let active = false;
+        let speed = 6;
+        let obstacles = [];
+        let frame = 0;
+
+        const player = {
+            x: 50,
+            y: 220,
+            size: 30,
+            dy: 0,
+            jump: 12,
+            grav: 0.6,
+            onGround: false
+        };
+
+        function reset() {
+            score = 0;
+            speed = 6;
+            obstacles = [];
+            player.y = 220;
+            player.dy = 0;
+            active = true;
+            msgEl.innerText = "";
+            scoreEl.innerText = "0";
+        }
+
+        function spawn() {
+            let h = Math.random() * 40 + 20;
+            obstacles.push({ x: canvas.width, y: canvas.height - h, w: 20, h: h });
+        }
+
+        function update() {
+            if (!active) return;
+
+            frame++;
+            player.dy += player.grav;
+            player.y += player.dy;
+
+            if (player.y + player.size > canvas.height) {
+                player.y = canvas.height - player.size;
+                player.dy = 0;
+                player.onGround = true;
+            }
+
+            if (frame % Math.max(40, Math.floor(100 - speed * 3)) === 0) spawn();
+
+            obstacles.forEach((obs, i) => {
+                obs.x -= speed;
+                if (obs.x + obs.w < 0) {
+                    obstacles.splice(i, 1);
+                    score++;
+                    scoreEl.innerText = score;
+                    if (score % 10 === 0) speed += 0.5;
+                }
+
+                if (player.x < obs.x + obs.w && player.x + player.size > obs.x &&
+                    player.y < obs.y + obs.h && player.y + player.size > obs.y) {
+                    active = false;
+                    msgEl.innerText = "GAME OVER - CLIC PARA REINTENTAR";
+                }
+            });
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = "#000";
+            ctx.fillRect(player.x, player.y, player.size, player.size);
+            obstacles.forEach(obs => ctx.fillRect(obs.x, obs.y, obs.w, obs.h));
+            requestAnimationFrame(() => { update(); draw(); });
+        }
+
+        const action = () => {
+            if (!active) reset();
+            else if (player.onGround) {
+                player.dy = -player.jump;
+                player.onGround = false;
+            }
+        };
+
+        window.addEventListener('keydown', e => { if (e.code === 'Space') action(); });
+        window.addEventListener('touchstart', e => { e.preventDefault(); action(); }, {passive: false});
+        window.addEventListener('mousedown', action);
+
+        draw();
+    </script>
+</body>
+</html>
